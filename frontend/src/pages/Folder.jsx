@@ -30,11 +30,13 @@ export default function Folder({ user, onLogout }) {
 
   const fetchFolder = async () => {
     try {
-      const res = await fetch(`${apiUrl}/api/folders/${id}?userId=${user.id}`);
+      const [res, workspaceRes] = await Promise.all([
+        fetch(`${apiUrl}/api/folders/${id}?userId=${user.id}`),
+        fetch(`${apiUrl}/api/workspace?userId=${encodeURIComponent(user.id)}`),
+      ]);
       if (!res.ok) { navigate('/library'); return; }
       const json = await res.json();
       setData(json);
-      const workspaceRes = await fetch(`${apiUrl}/api/workspace?userId=${encodeURIComponent(user.id)}&_t=${Date.now()}`);
       if (workspaceRes.ok) {
         const workspace = await workspaceRes.json();
         setAllFolders(workspace.folders || []);

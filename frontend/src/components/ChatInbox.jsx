@@ -237,6 +237,7 @@ export default function ChatInbox({ user, isOpen, onToggle, startConversationWit
       // clientRequestId, otherwise a sent message briefly disappears.
       setMessages((current) => {
         const pending = current.filter((message) => message.pending && message.clientRequestId);
+        if (!pending.length && current.length === incoming.length && current.every((message, index) => message.id === incoming[index]?.id && message.seenAt === incoming[index]?.seenAt && message.deleted === incoming[index]?.deleted)) return current;
         if (!pending.length) return incoming;
         const matchedPending = new Set();
         const reconciled = incoming.map((message) => {
@@ -272,7 +273,7 @@ export default function ChatInbox({ user, isOpen, onToggle, startConversationWit
 
   useEffect(() => {
     if (!isOpen || !active) return undefined;
-    const timer = window.setInterval(() => loadMessages(active, { silent: true }), 1000);
+    const timer = window.setInterval(() => loadMessages(active, { silent: true }), 2500);
     return () => window.clearInterval(timer);
   }, [isOpen, active, loadMessages]);
 
