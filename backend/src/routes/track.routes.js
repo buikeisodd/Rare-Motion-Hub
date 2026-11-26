@@ -11,6 +11,7 @@ const {
   deleteFeed,
   toggleFeedLike,
   toggleFeedSave,
+  toggleFeedRepost,
   getTrackComments,
   addFeedComment,
   deleteFeedComment,
@@ -46,6 +47,7 @@ router.get('/feed', requireUserId, getFeed);
 router.delete('/feed/tracks/:id', requireUserId, deleteFeed);
 router.post('/feed/tracks/:id/like', requireUserId, toggleFeedLike);
 router.post('/feed/tracks/:id/save', requireUserId, toggleFeedSave);
+router.post('/feed/tracks/:id/repost', requireUserId, toggleFeedRepost);
 router.get('/tracks/:id/comments', requireUserId, getTrackComments);
 router.post('/feed/tracks/:id/comments', requireUserId, addFeedComment);
 router.post('/tracks/:id/comments', requireUserId, addFeedComment);

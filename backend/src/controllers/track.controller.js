@@ -452,7 +452,7 @@ const getFeed = async (req, res, next) => {
       });
     const followedTracks = publishedTracks.filter((track) => {
       const ownerId = trackOwnerId(track);
-      return ownerId === req.userId || following.has(ownerId);
+      return ownerId === req.userId || following.has(ownerId) || (track.reposts || []).some((repost) => following.has(repost.userId));
     });
     const discoveryTracks = publishedTracks.filter((track) => {
       const ownerId = trackOwnerId(track);
@@ -485,9 +485,19 @@ const getFeed = async (req, res, next) => {
           owner: owner ? { id: owner.id, name: owner.name, avatarUrl: owner.avatarUrl || null } : null,
           project: project ? { id: project.id, title: project.title || project.name, coverArt: project.coverArt || null } : null,
           isFollowing: owner ? following.has(owner.id) : false,
+          repostedBy: (track.reposts || [])
+            .filter((repost) => repost.userId === req.userId || following.has(repost.userId))
+            .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+            .slice(0, 1)
+            .map((repost) => {
+              const reposter = db.users.find((user) => user.id === repost.userId);
+              return reposter ? { id: reposter.id, name: reposter.name, username: reposter.username, avatarUrl: reposter.avatarUrl || null } : null;
+            })[0] || null,
           likeCount: (track.likes || []).length,
           likedByMe: (track.likes || []).includes(req.userId),
           savedByMe: (track.savedBy || []).includes(req.userId),
+          repostCount: (track.reposts || []).length,
+          repostedByMe: (track.reposts || []).some((repost) => repost.userId === req.userId),
           comments: (track.feedComments || []).map((comment) => {
             const commenter = db.users.find((user) => user.id === comment.userId);
             return { ...comment, likes: comment.likes || [], likeCount: (comment.likes || []).length, likedByMe: (comment.likes || []).includes(req.userId), user: commenter ? { id: commenter.id, name: commenter.name, avatarUrl: commenter.avatarUrl || null } : null };
@@ -517,6 +527,25 @@ const toggleFeedSave = async (req, res, next) => {
     if (index >= 0) track.savedBy.splice(index, 1); else track.savedBy.push(req.userId);
     await writeDB(db);
     res.json({ saved: index < 0 });
+  } catch (error) { next(error); }
+};
+
+const toggleFeedRepost = async (req, res, next) => {
+  try {
+    const db = ensureDBShape(await readDB());
+    const track = db.tracks.find((item) => item.id === req.params.id && item.isPublished);
+    if (!track) return next(new AppError('Preview not found', 404));
+    track.reposts ||= [];
+    const index = track.reposts.findIndex((repost) => repost.userId === req.userId);
+    if (index >= 0) track.reposts.splice(index, 1);
+    else {
+      track.reposts.push({ userId: req.userId, createdAt: new Date().toISOString() });
+      const ownerId = trackOwnerId(track);
+      const actor = db.users.find((user) => user.id === req.userId);
+      if (ownerId && ownerId !== req.userId) db.notifications.push({ id: makeId(), userId: ownerId, type: 'repost', actor: publicUser(actor), track: { id: track.id, title: track.title }, message: `${actor?.name || 'Someone'} reposted your preview`, read: false, createdAt: new Date().toISOString() });
+    }
+    await writeDB(db);
+    res.json({ reposted: index < 0, repostCount: track.reposts.length });
   } catch (error) { next(error); }
 };
 
@@ -1386,6 +1415,7 @@ module.exports = {
   deleteFeed,
   toggleFeedLike,
   toggleFeedSave,
+  toggleFeedRepost,
   getTrackComments,
   addFeedComment,
   deleteFeedComment,

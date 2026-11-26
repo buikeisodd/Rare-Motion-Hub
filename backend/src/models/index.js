@@ -110,6 +110,7 @@ const TrackSchema = new Schema({
   previewEnd: Number,
   likes: [String],
   savedBy: [String],
+  reposts: [{ userId: String, createdAt: String }],
   comments: [{ id: String, userId: String, clientRequestId: String, text: String, parentId: String, createdAt: String, likes: [String] }],
   feedComments: [{ id: String, userId: String, clientRequestId: String, text: String, parentId: String, createdAt: String, likes: [String] }],
 });
